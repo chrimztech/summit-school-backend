@@ -57,7 +57,7 @@ spring:
             enable: true
 
 server:
-  port: ${PORT:8081}
+  port: ${PORT:8091}  # 8081 belongs to the Bright Minds backend on this machine
   servlet:
     context-path: /api
 
@@ -96,5 +96,5 @@ app:
 
 logging:
   level:
-    com.brightminds: DEBUG
+    com.summitschool: DEBUG
     org.springframework.security: INFO
