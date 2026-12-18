@@ -1,0 +1,17 @@
+# User-uploaded files (staff photos/signatures, school logo, etc.) — local disk storage,
+# not meant to be version-controlled.
+/uploads/
+
+# Local secrets (SMTP credentials, etc.) loaded as environment variables for dev runs —
+# never commit real credentials to source control.
+.env
+
+# Nightly/pre-restore snapshots — never commit these. A deploy does `git reset --hard`,
+# which re-checks-out any tracked file here and resets its mtime to "now"; the backup
+# retention job prunes by mtime, not by the timestamp in the filename, so a tracked old
+# snapshot can look newer than a real recent one and cause the real one to be pruned instead.
+/backups/
+
+# Maven build output — never commit compiled classes; the deploy script does its own
+# `mvn clean package` on the server.
+/target/
