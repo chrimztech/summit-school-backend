@@ -19,6 +19,7 @@ public interface FeeItemRepository extends JpaRepository<FeeItem, UUID> {
     // to one class) but must only ever be billed via an actual TransportAssignment
     // (FeeAutoBillingService.billTransportFee) — otherwise every pupil in every class gets
     // auto-charged for a transport route they were never assigned to the moment it's created.
-    @Query("SELECT f FROM FeeItem f WHERE f.isRecurring = true AND f.category <> 'TRANSPORT' AND (f.schoolClass IS NULL OR f.schoolClass.id = :classId)")
+    // ACTIVITY items are excluded for the same reason: only an activity enrolment bills them.
+    @Query("SELECT f FROM FeeItem f WHERE f.isRecurring = true AND f.category NOT IN ('TRANSPORT', 'ACTIVITY') AND (f.schoolClass IS NULL OR f.schoolClass.id = :classId)")
     List<FeeItem> findRecurringForClass(@Param("classId") UUID classId);
 }

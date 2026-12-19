@@ -86,6 +86,38 @@ public class FeeAutoBillingService {
                 .build());
     }
 
+    /**
+     * Bills a pupil the activity's fee once per term (one ACTIVITY FeeItem per activity+term,
+     * created on first use). Returns the invoice, or null when the activity is free or the
+     * pupil has already been billed for it this term (e.g. withdrew and re-joined).
+     */
+    @Transactional
+    public Invoice billActivityFee(com.summitschool.hub.entity.Activity activity, Pupil pupil) {
+        BigDecimal fee = activity.getFee();
+        if (fee == null || fee.signum() <= 0) return null;
+        Term currentTerm = termRepo.findByIsCurrentTrue().orElse(null);
+        String itemName = activity.getName();
+        FeeItem feeItem = (currentTerm != null
+                ? feeItemRepo.findByCategoryAndNameAndTerm_Id("ACTIVITY", itemName, currentTerm.getId())
+                : feeItemRepo.findByCategoryAndNameAndTermIsNull("ACTIVITY", itemName))
+                .orElseGet(() -> feeItemRepo.save(FeeItem.builder()
+                        .name(itemName)
+                        .category("ACTIVITY")
+                        .amount(fee)
+                        .isRecurring(false)
+                        .term(currentTerm)
+                        .build()));
+        if (invoiceRepo.existsByPupilIdAndFeeItemId(pupil.getId(), feeItem.getId())) return null;
+        return invoiceRepo.save(Invoice.builder()
+                .invoiceNo(generateInvoiceNo())
+                .pupil(pupil)
+                .term(currentTerm)
+                .feeItem(feeItem)
+                .total(feeItem.getAmount())
+                .description("Activity — " + itemName)
+                .build());
+    }
+
     private String generateInvoiceNo() {
         return "INV-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd"))
                 + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
