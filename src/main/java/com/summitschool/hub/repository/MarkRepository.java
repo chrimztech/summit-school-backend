@@ -33,4 +33,45 @@ public interface MarkRepository extends JpaRepository<Mark, UUID> {
             WHERE e.term.id = :termId AND m.pupil.schoolClass.id = :classId
             """)
     List<Mark> findByTermIdAndClassId(@Param("termId") UUID termId, @Param("classId") UUID classId);
+
+    /**
+     * Flat rows for results trends: one per mark in a term-report assessment (Test 1, Test 2,
+     * Mid Term, End of Term). Columns: termId, termName, termStart, yearName, classId, className,
+     * classStream, classLevel, subjectId, subjectName, pupilId, score, outOf, classSection.
+     * A projection rather than entities so years of marks stay cheap to load.
+     */
+    @Query("""
+            SELECT t.id, t.name, t.startDate, y.name, c.id, c.name, c.stream, c.levelOrder,
+                   s.id, s.name, p.id, m.score, e.outOf, c.section
+            FROM Mark m
+            JOIN m.exam e
+            JOIN e.term t
+            JOIN t.academicYear y
+            JOIN m.subject s
+            JOIN m.pupil p
+            LEFT JOIN p.schoolClass c
+            WHERE e.assessmentType IN :types
+            """)
+    List<Object[]> findTrendRows(@Param("types") java.util.Collection<com.summitschool.hub.entity.enums.AssessmentType> types);
+
+    /**
+     * Rows for department analysis: marks in term-report assessments, for subjects that belong to
+     * a department, in SECONDARY classes only. Columns: termId, termName, termStart, yearName,
+     * classId, className, classStream, classLevel, subjectId, subjectName, departmentId,
+     * departmentName, pupilId, score, outOf.
+     */
+    @Query("""
+            SELECT t.id, t.name, t.startDate, y.name, c.id, c.name, c.stream, c.levelOrder,
+                   s.id, s.name, d.id, d.name, p.id, m.score, e.outOf
+            FROM Mark m
+            JOIN m.exam e
+            JOIN e.term t
+            JOIN t.academicYear y
+            JOIN m.subject s
+            JOIN s.department d
+            JOIN m.pupil p
+            JOIN p.schoolClass c
+            WHERE e.assessmentType IN :types AND c.section <> 'PRIMARY'
+            """)
+    List<Object[]> findDepartmentRows(@Param("types") java.util.Collection<com.summitschool.hub.entity.enums.AssessmentType> types);
 }

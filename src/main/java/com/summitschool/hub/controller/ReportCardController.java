@@ -38,7 +38,15 @@ public class ReportCardController {
 
     @PutMapping
     public ReportCardRemark save(@RequestBody RemarkRequest req, Authentication auth) {
-        assertPupilInScope(req.getPupilId(), auth);
+        // Writing the class-teacher remark belongs to the class teacher, not to every secondary
+        // subject teacher who can view the class, so check the narrower "form class" scope.
+        Set<UUID> form = scopeService.formClassIds(auth);
+        if (form != null) {
+            Pupil p = pupilRepo.findById(req.getPupilId()).orElseThrow(() -> new EntityNotFoundException("Pupil not found"));
+            if (p.getSchoolClass() == null || !form.contains(p.getSchoolClass().getId()))
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only the class teacher can write this pupil's report card remark.");
+        }
         ReportCardRemark remark = remarkRepo.findByPupilIdAndTermId(req.getPupilId(), req.getTermId())
                 .orElseGet(() -> {
                     Pupil pupil = pupilRepo.findById(req.getPupilId())

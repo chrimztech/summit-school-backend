@@ -91,8 +91,13 @@ public class ExamController {
         List<Mark> marks = markRepo.findByExamId(examId);
         Set<UUID> scope = scopeService.restrictedClassIds(auth);
         if (scope == null) return marks;
-        return marks.stream().filter(m -> m.getPupil().getSchoolClass() != null
-                && scope.contains(m.getPupil().getSchoolClass().getId())).toList();
+        // Teachers see their classes; a Head of Department also sees their department's
+        // subjects in every class.
+        Set<UUID> headed = scopeService.headedDepartmentIds(auth);
+        return marks.stream().filter(m ->
+                (m.getPupil().getSchoolClass() != null && scope.contains(m.getPupil().getSchoolClass().getId()))
+                || (m.getSubject().getDepartment() != null && headed.contains(m.getSubject().getDepartment().getId())))
+                .toList();
     }
 
     @PreAuthorize("@perm.has('exams:manage')")
@@ -102,7 +107,9 @@ public class ExamController {
         Exam exam = examRepo.findById(examId).orElseThrow(() -> new EntityNotFoundException("Exam not found"));
         Pupil pupil = pupilRepo.findById(req.getPupilId()).orElseThrow(() -> new EntityNotFoundException("Pupil not found"));
         Subject subject = subjectRepo.findById(req.getSubjectId()).orElseThrow(() -> new EntityNotFoundException("Subject not found"));
-        scopeService.assertInScope(scopeService.restrictedClassIds(auth), pupil.getSchoolClass() != null ? pupil.getSchoolClass().getId() : null);
+        // Primary: the class teacher enters every subject. Secondary: only the teacher assigned
+        // to this subject in this class (admin-tier always).
+        scopeService.assertCanEnterMark(auth, pupil.getSchoolClass(), subject.getId());
 
         Mark mark = markRepo.findByPupilIdAndExamIdAndSubjectId(pupil.getId(), examId, subject.getId())
                 .orElse(new Mark());

@@ -13,6 +13,7 @@ import java.util.UUID;
 @RestController @RequestMapping("/settings") @RequiredArgsConstructor @Tag(name = "School Settings")
 public class SettingsController {
     private final SchoolSettingRepository repo;
+    private final com.summitschool.hub.service.AuditService audit;
 
     // Left open to all authenticated users: branding/school info is read by printed
     // documents (invoices, report cards) across roles, not just the Settings page.
@@ -64,6 +65,32 @@ public class SettingsController {
         if (req.currentTermId != null) s.setCurrentTermId(req.currentTermId);
         return repo.save(s);
     }
+
+    // Core screens that can never be hidden: hiding Settings or Users & roles would lock the
+    // administrator out of undoing it, and Dashboard / the parent portal are landing pages.
+    private static final java.util.Set<String> UNHIDEABLE =
+            java.util.Set.of("/dashboard", "/portal", "/settings", "/users", "/change-password", "/profile");
+
+    /** Hide or show modules for everyone. Persists until an administrator changes it again. */
+    @PutMapping("/modules")
+    @PreAuthorize("@perm.has('settings:edit')")
+    public SchoolSetting updateHiddenModules(@RequestBody HiddenModulesRequest req) {
+        java.util.LinkedHashSet<String> hidden = new java.util.LinkedHashSet<>();
+        for (String raw : req.hidden == null ? java.util.List.<String>of() : req.hidden) {
+            if (raw == null || raw.isBlank()) continue;
+            String path = raw.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!path.matches("/[a-z0-9-]{1,40}")) throw new IllegalArgumentException("Not a module path: " + raw);
+            if (UNHIDEABLE.contains(path)) throw new IllegalArgumentException(path + " can't be hidden");
+            hidden.add(path);
+        }
+        SchoolSetting s = get();
+        s.setHiddenModulesCsv(hidden.isEmpty() ? null : String.join(",", hidden));
+        SchoolSetting saved = repo.save(s);
+        audit.log("UPDATE_HIDDEN_MODULES", "SchoolSetting", "1", hidden.isEmpty() ? "(none)" : String.join(",", hidden));
+        return saved;
+    }
+
+    public static class HiddenModulesRequest { public java.util.List<String> hidden; }
 
     // Dashboard content (hero image/heading/subtext/button + quick-links) is deliberately
     // hardcoded to SUPER_ADMIN rather than gated by the revocable `settings:edit` permission:

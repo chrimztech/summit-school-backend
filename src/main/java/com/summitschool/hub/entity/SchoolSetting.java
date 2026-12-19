@@ -72,6 +72,17 @@ public class SchoolSetting {
     @Column(name = "map_url")
     private String mapUrl;
 
+    /** Comma-separated route paths of modules hidden from the workspace, e.g. "/canteen,/uniform". */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "hidden_modules", columnDefinition = "TEXT")
+    private String hiddenModulesCsv;
+
+    @com.fasterxml.jackson.annotation.JsonProperty("hiddenModules")
+    public java.util.List<String> getHiddenModuleList() {
+        if (hiddenModulesCsv == null || hiddenModulesCsv.isBlank()) return java.util.List.of();
+        return java.util.Arrays.stream(hiddenModulesCsv.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+    }
+
     private Double latitude;
     private Double longitude;
 
